@@ -125,11 +125,8 @@ end
         script = joinpath(dir, "build.jl")
         obj = joinpath(dir, "img.o")
         write(script, """
+        module CPUImageFixture
         Base.reinit_stdio()
-        @eval Sys BINDIR = ccall(:jl_get_julia_bindir, Any, ())::String
-        @eval Sys STDLIB = $(repr(Sys.STDLIB))
-        copy!(LOAD_PATH, [$(repr(Base.active_project())), "@stdlib"])
-        Base.init_depot_path()
         using HostCPUFeatures, Static
         @assert !HostCPUFeatures.allow_eval
         @assert HostCPUFeatures.freeze_cpu_target
@@ -146,10 +143,20 @@ end
         rcp(ntuple(_ -> Core.VecElement(1.5), Val(8)))
         @assert has_feature(Val(:x86_64_avx512f)) === False()
         println("image build OK")
+        end
         """)
         exe = Base.julia_cmd().exec[1]
         img = unsafe_string(Base.JLOptions().image_file)
-        cmd = `$exe --startup-file=no --sysimage=$img --output-incremental=yes --output-o=$obj -C skylake-avx512\;generic $script`
+        # Use the same initialization as Julia's package-cache writer, including
+        # its tracking of newly inferred code for incremental image generation.
+        setup = """
+        Base.include_package_for_output(
+          Base.PkgId("CPUImageFixture"), ARGS[1],
+          $(repr(DEPOT_PATH)), $(repr(Base.DL_LOAD_PATH)),
+          [$(repr(Base.active_project())), "@stdlib"],
+          Pair{Base.PkgId,UInt128}[], nothing)
+        """
+        cmd = `$exe --startup-file=no --sysimage=$img --output-incremental=yes --output-o=$obj -C skylake-avx512\;generic -e $setup $script`
         log = test_child(addenv(cmd, "JULIA_CPU_TARGET" => "skylake-avx512;generic"))
         @test occursin("image build OK", log)
         @test isfile(obj)
