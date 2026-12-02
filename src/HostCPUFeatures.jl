@@ -23,15 +23,17 @@ end
 const build_cpu_target = if occursin("native", _cpu_target)
   "native" # 'native' takes priority if provided
 else
-  split(_cpu_target, ";")[1]
+  # first `;`-separated spec, without any `,+feature`/`-feature` modifiers
+  first(split(first(split(_cpu_target, ';')), ','))
 end
 
 # If true, this will opt-in to "freeze" an under-approximation of the CPU features at precompile-
 # time based on the CPU target.
 #
-# This is only done by default if "native" was excluded from the CPU target (or via a preference).
+# Only an unrestricted "native" target can follow the host at runtime.
+# Modifiers and multi-target images must retain their feature restrictions.
 const freeze_cpu_target =
-  @load_preference("freeze_cpu_target", false) || build_cpu_target != "native"
+  @load_preference("freeze_cpu_target", false) || _cpu_target != "native"
 
 function get_cpu_name()::String
   if isdefined(Sys, :CPU_NAME)
@@ -75,14 +77,18 @@ function make_generic(target)
   end
 end
 
-make_generic(build_cpu_target)
+# Resolve the initial feature set before defining methods. Defining host
+# features first and then restricting them overwrites methods during precompile.
+if Sys.ARCH === :x86_64 || Sys.ARCH === :i686
+  set_features!(target_features(_cpu_target))
+end
 
 function __init__()
   ccall(:jl_generating_output, Cint, ()) == 1 && return
   freeze_cpu_target && return # CPU info fixed at precompile-time
 
   runtime_target = Base.unsafe_string(Base.JLOptions().cpu_target)
-  if !occursin("native", runtime_target)
+  if runtime_target != "native"
     # The CPU target included "native" at pre-compile time, but at runtime it did not!
     #
     # Fixing this discepancy will invalidate the whole world (so it should probably
