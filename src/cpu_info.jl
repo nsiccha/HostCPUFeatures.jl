@@ -26,21 +26,31 @@ has_feature(_) = False()
     end
 end
 
-function set_features!()
+function host_features()
   features, features_cstring = feature_string()
   znver3 = get_cpu_name() === "znver3"
+  s = Set{Symbol}()
   for ext ∈ features
     feature, has = process_feature(ext)
     if znver3 && occursin("512", feature)
       has = false
     end
-    has && push!(FEATURE_SET, feature)
-    set_feature(feature, has)
+    has && push!(s, Symbol(feature))
   end
   Libc.free(features_cstring)
+  return s
 end
 
-if build_cpu_target == "native"
+function set_features!(features = host_features())
+  for feature ∈ features
+    f = string(feature)
+    push!(FEATURE_SET, f)
+    set_feature(f, true)
+  end
+end
+# x86 resolves its target after loading the CPU table, before defining any
+# feature methods. Other architectures retain their native-only detection.
+if build_cpu_target == "native" && !(Sys.ARCH === :x86_64 || Sys.ARCH === :i686)
     set_features!()
 end
 
