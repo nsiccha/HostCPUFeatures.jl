@@ -119,6 +119,8 @@ end
       # first-spec features would emit AVX-512 IR that the `generic` clone
       # cannot instruction-select (`LLVM ERROR: Cannot select: X86ISD::RCP14`,
       # JuliaSIMD/VectorizationBase.jl#131).
+      # An incremental image compiles the new definitions for both targets
+      # while reusing Julia's existing system image.
       mktempdir() do dir
         script = joinpath(dir, "build.jl")
         obj = joinpath(dir, "img.o")
@@ -147,7 +149,7 @@ end
         """)
         exe = Base.julia_cmd().exec[1]
         img = unsafe_string(Base.JLOptions().image_file)
-        cmd = `$exe --startup-file=no --sysimage=$img --output-o=$obj -C skylake-avx512\;generic $script`
+        cmd = `$exe --startup-file=no --sysimage=$img --output-incremental=yes --output-o=$obj -C skylake-avx512\;generic $script`
         log = test_child(addenv(cmd, "JULIA_CPU_TARGET" => "skylake-avx512;generic"))
         @test occursin("image build OK", log)
         @test isfile(obj)
