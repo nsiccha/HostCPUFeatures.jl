@@ -43,9 +43,10 @@ elseif target == "native,-avx2"
 end
 
 # Initial definitions bypass no runtime policy: a later change is still denied.
-@test_logs (:warn, r"Runtime invalidation was disabled") HCF.setfeaturetrue(:x86_64_test_feature)
+@test_logs (:warn, r"Runtime invalidation was disabled") HCF.apply_features!(enabled ∪ Set([:x86_64_test_feature]))
 @test !Bool(has_feature(Val(:x86_64_test_feature)))
 @test "x86_64_test_feature" ∉ HCF.FEATURE_SET
+@test Set(Symbol.(collect(HCF.FEATURE_SET))) == enabled
 
 println("target=", target)
 println("features=", Dict(feature => Bool(has_feature(Val(feature))) for feature in features))

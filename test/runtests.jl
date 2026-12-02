@@ -5,7 +5,7 @@ function test_child(cmd)
   output = IOBuffer()
   process = run(pipeline(ignorestatus(cmd); stdout = output, stderr = output))
   log = String(take!(output))
-  println("Child command: ", cmd)
+  println("Child command: ", Cmd(cmd.exec))
   print(log)
   println("Child exit=", process.exitcode, " signal=", process.termsignal)
   @test process.exitcode == 0
