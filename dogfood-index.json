@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "prepared_at": "2026-12-12T21:39:34Z",
+  "line": {
+    "repo": "nsiccha/HostCPUFeatures.jl",
+    "ref": "dogfood",
+    "sha": "c5ded4c2bb10e0fa4e4c067f973e018b098fb5d3"
+  },
+  "upstream": {
+    "repo": "JuliaSIMD/HostCPUFeatures.jl",
+    "ref": "main",
+    "sha": "6f561139d98a133e15da0152e239904b188c743c"
+  },
+  "problems": [
+    {
+      "id": "explicit-target",
+      "title": "Respect explicit CPU targets during package initialization",
+      "summary": "Feature methods can be defined for the wrong CPU if target initialization comes too late. The regression builds an incremental image and changes the target at runtime.",
+      "role": "fix",
+      "upstream_refs": [
+        {
+          "url": "https://github.com/JuliaSIMD/HostCPUFeatures.jl/pull/28",
+          "relation": "related"
+        }
+      ],
+      "draft": null,
+      "fix": {
+        "originals": [
+          "b07f69c865ed8b32b5be21e1efb3c84c58012334",
+          "f890635b44441b171d1aa95c1bb5d78b777f81f6",
+          "75e129048eaaedb6ea992cd9acaab1349ef7f821",
+          "345b6753356c47a0224105b7762e27ecdd85e70b"
+        ],
+        "commits": [],
+        "why_together": "The setup order must hold during both image construction and later initialization."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "c5ded4c2bb10e0fa4e4c067f973e018b098fb5d3",
+          "tests": [
+            "test/runtests.jl"
+          ],
+          "result": "passed",
+          "detail": "118 checks passed, including explicit target images and runtime retargeting. Tested with a patched Julia 1.10.12 build.",
+          "julia": "1.10.12"
+        }
+      ]
+    }
+  ]
+}
