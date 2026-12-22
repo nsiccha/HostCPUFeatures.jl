@@ -76,6 +76,13 @@ end
       @test :x86_64_avx ∉ HostCPUFeatures.spec_features("generic")
       @test :x86_64_avx ∈ HostCPUFeatures.spec_features("sandybridge")
       @test :x86_64_avx2 ∉ HostCPUFeatures.spec_features("sandybridge")
+      # named CPUs report nothing that Julia's own target tables rule out
+      @test Symbol("x86_64_sse4.1") ∉ HostCPUFeatures.spec_features("amdfam10")
+      @test Symbol("x86_64_sse4.1") ∈ HostCPUFeatures.spec_features("penryn")
+      @test :x86_64_aes ∉ HostCPUFeatures.spec_features("haswell")
+      @test :x86_64_cx16 ∉ HostCPUFeatures.spec_features("x86-64")
+      @test all(cpu -> :x86_64_aes ∈ HostCPUFeatures.spec_features(cpu), ("skylake", "knl", "bdver4", "znver1"))
+      @test :x86_64_avxvnni ∈ HostCPUFeatures.spec_features("meteorlake")
       # per-spec feature modifiers
       @test :x86_64_rdrnd ∉ HostCPUFeatures.spec_features("haswell,-rdrnd")
       @test :x86_64_rdrnd ∈ HostCPUFeatures.spec_features("haswell")
@@ -111,6 +118,23 @@ end
           log = test_child(addenv(cmd, "JULIA_CPU_TARGET" => target))
           @test occursin("package cache and target OK", log)
         end
+      end
+    end
+
+    @time @testset "runtime cpu_target change" begin
+      # Preferences are read from every environment in the load path.
+      mktempdir() do dir
+        write(joinpath(dir, "Project.toml"), """
+        [deps]
+        HostCPUFeatures = "3e5b6fbb-0976-4d2c-9146-d79de83f2fb0"
+
+        [preferences.HostCPUFeatures]
+        allow_runtime_invalidation = true
+        """)
+        script = joinpath(@__DIR__, "target_runtime.jl")
+        cmd = `$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -C native $script`
+        log = test_child(addenv(cmd, "JULIA_LOAD_PATH" => join(("@", dir, "@stdlib"), Sys.iswindows() ? ';' : ':')))
+        @test occursin("runtime target OK", log)
       end
     end
 
