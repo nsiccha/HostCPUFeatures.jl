@@ -76,6 +76,13 @@ end
       @test :x86_64_avx ∉ HostCPUFeatures.spec_features("generic")
       @test :x86_64_avx ∈ HostCPUFeatures.spec_features("sandybridge")
       @test :x86_64_avx2 ∉ HostCPUFeatures.spec_features("sandybridge")
+      # named CPUs report nothing that Julia's own target tables rule out
+      @test Symbol("x86_64_sse4.1") ∉ HostCPUFeatures.spec_features("amdfam10")
+      @test Symbol("x86_64_sse4.1") ∈ HostCPUFeatures.spec_features("penryn")
+      @test :x86_64_aes ∉ HostCPUFeatures.spec_features("haswell")
+      @test :x86_64_cx16 ∉ HostCPUFeatures.spec_features("x86-64")
+      @test all(cpu -> :x86_64_aes ∈ HostCPUFeatures.spec_features(cpu), ("skylake", "knl", "bdver4", "znver1"))
+      @test :x86_64_avxvnni ∈ HostCPUFeatures.spec_features("meteorlake")
       # per-spec feature modifiers
       @test :x86_64_rdrnd ∉ HostCPUFeatures.spec_features("haswell,-rdrnd")
       @test :x86_64_rdrnd ∈ HostCPUFeatures.spec_features("haswell")
