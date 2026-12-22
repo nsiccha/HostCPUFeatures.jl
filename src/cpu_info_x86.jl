@@ -32,25 +32,6 @@ fast_int64_to_double() = has_feature(Val(:x86_64_avx512dq))
 
 fast_half() = False()
 
-@inline function setfeaturefalse(s)
-  if has_feature(Val(s)) === True()
-    if allow_eval
-      @eval has_feature(::Val{$(QuoteNode(s))}) = False()
-    else
-      @warn "Runtime invalidation was disabled, but the CPU info is out-of-date.\nWill continue with incorrect CPU feature flag: $s."
-    end
-  end
-end
-@inline function setfeaturetrue(s)
-  if has_feature(Val(s)) === False()
-    if allow_eval
-      @eval has_feature(::Val{$(QuoteNode(s))}) = True()
-    else
-      @warn "Runtime invalidation was disabled, but the CPU info is out-of-date.\nWill continue with incorrect CPU feature flag: $s."
-    end
-  end
-end
-
 # Feature sets use LLVM feature names. The sets are conservative: listing a
 # feature a CPU lacks can produce code that fails instruction selection, while
 # omitting one only loses performance.
@@ -160,16 +141,14 @@ end
 function spec_features(spec::AbstractString)
   parts = split(spec, ','; keepempty = false)
   isempty(parts) && return nothing
-  cpu = strip(String(first(parts)))
+  cpu = strip(first(parts))
   (cpu == "clone_all" || startswith(cpu, "base(")) && return nothing
   feats = cpu == "native" ? host_features() : cpu_features(cpu)
   for m in Iterators.drop(parts, 1)
-    m = strip(String(m))
-    if startswith(m, "+")
-      push!(feats, Symbol(archstr() * m[2:end]))
-    elseif startswith(m, "-")
-      delete!(feats, Symbol(archstr() * m[2:end]))
-    end
+    m = strip(m)
+    startswith(m, r"[+-]") || continue # `clone_all`, `base(n)`, ...
+    feature, has = process_feature(m)
+    has ? push!(feats, feature) : delete!(feats, feature)
   end
   return feats
 end
@@ -187,26 +166,7 @@ function target_features(target::AbstractString)
   return feats
 end
 
-const X86_ALL_FEATURES = union(
-  X86_SKX, X86_CNL, X86_ICL, X86_ICL_SERVER, X86_CAS, X86_CPL, X86_TGL, X86_SPR,
-  X86_KNL, X86_V3, X86_ZNVER4, X86_ZNVER5, X86_BDVER4, X86_AVX2_ADL, X86_AVX2_SRF,
-  X86_TREMONT, X86_BDVER2, X86_BTVER2, X86_WESTMERE, X86_AVX_IVB, X86_AVX_SNB,
-  X86_GOLDMONT, X86_SILVERMONT, X86_SSE42, X86_SSSE3, X86_SSE3, X86_BASE,
-)
-
-function apply_features!(S::Set{Symbol})
-  for f ∈ X86_ALL_FEATURES ∪ S ∪ Set(Symbol.(collect(FEATURE_SET)))
-    enable = f ∈ S
-    enable ? setfeaturetrue(f) : setfeaturefalse(f)
-    if allow_eval
-      enable ? push!(FEATURE_SET, string(f)) : delete!(FEATURE_SET, string(f))
-    end
-  end
-  return nothing
+function make_generic(target)
+  update_features!(target_features(target))
+  return true
 end
-
-function make_generic_x86(target)
-  apply_features!(target_features(target))
-  return nothing
-end
-

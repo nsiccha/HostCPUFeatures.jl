@@ -7,18 +7,18 @@ function feature_string()
     features, features_cstring
 end
 
-const FEATURE_SET = Set{String}()
-_has_feature(str::String) = str ∈ FEATURE_SET
+# The enabled features. `has_feature` is `False()` for anything else.
+const FEATURE_SET = Set{Symbol}()
 
 archstr() = Sys.ARCH === :i686 ? "x86_64_" : string(Sys.ARCH) * '_'
 
 # feature_name(ext) = archstr() * replace(ext[2:end], r"\." => "_")
-feature_name(ext) = archstr() * ext[2:end]
+feature_name(ext) = Symbol(archstr() * ext[2:end])
 process_feature(ext) = (feature_name(ext), first(ext) == '+')
 
 has_feature(_) = False()
-@noinline function set_feature(feature::String, has::Bool)
-    featqn = QuoteNode(Symbol(feature))
+@noinline function set_feature(feature::Symbol, has::Bool)
+    featqn = QuoteNode(feature)
     if has
         @eval has_feature(::Val{$featqn}) = True()
     else
@@ -32,43 +32,38 @@ function host_features()
   s = Set{Symbol}()
   for ext ∈ features
     feature, has = process_feature(ext)
-    if znver3 && occursin("512", feature)
+    if znver3 && occursin("512", ext)
       has = false
     end
-    has && push!(s, Symbol(feature))
+    has && push!(s, feature)
   end
   Libc.free(features_cstring)
   return s
 end
 
-function set_features!(features = host_features())
+# Define the initial features, once, while the package loads.
+function set_features!(features)
   for feature ∈ features
-    f = string(feature)
-    push!(FEATURE_SET, f)
-    set_feature(f, true)
+    push!(FEATURE_SET, feature)
+    set_feature(feature, true)
   end
 end
-# x86 resolves its target after loading the CPU table, before defining any
-# feature methods. Other architectures retain their native-only detection.
-if build_cpu_target == "native" && !(Sys.ARCH === :x86_64 || Sys.ARCH === :i686)
-    set_features!()
+
+# Every later change goes through here, so that it obeys `allow_eval`.
+function update_features!(features)
+  for feature ∈ symdiff(FEATURE_SET, features)
+    has = feature ∈ features
+    if allow_eval
+      @debug "Defining $(has ? "presence" : "absence") of feature $feature."
+      set_feature(feature, has)
+      has ? push!(FEATURE_SET, feature) : delete!(FEATURE_SET, feature)
+    else
+      @warn "Runtime invalidation was disabled, but the CPU info is out-of-date.\nWill continue with incorrect CPU feature flag: $feature."
+    end
+  end
 end
 
-function reset_features!()
-    features, features_cstring = feature_string()
-    for ext ∈ features
-        feature, has = process_feature(ext)
-        if _has_feature(feature) ≠ has
-            if allow_eval
-                @debug "Defining $(has ? "presence" : "absense") of feature $feature."
-                set_feature(feature, has)
-            else
-                @warn "Runtime invalidation was disabled, but the CPU info is out-of-date.\nWill continue with incorrect CPU feature flag: $ext."
-            end
-        end
-    end
-    Libc.free(features_cstring)
-end
+reset_features!() = update_features!(host_features())
 
 register_size(::Type{T}) where {T} = register_size()
 register_size(::Type{T}) where {T<:Union{Signed,Unsigned}} = simd_integer_register_size()

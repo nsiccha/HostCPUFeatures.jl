@@ -12,7 +12,7 @@ const HCF = HostCPUFeatures
 @test !HCF.allow_eval
 @test HCF.freeze_cpu_target == (target != "native")
 @test HCF._cpu_target == target
-@test Set(Symbol.(collect(HCF.FEATURE_SET))) == HCF.target_features(target)
+@test HCF.FEATURE_SET == HCF.target_features(target)
 
 features = (:x86_64_avx, :x86_64_avx2, :x86_64_bmi2, :x86_64_fma,
             :x86_64_avx512f, :x86_64_avx512dq, :x86_64_avx512vl)
@@ -43,10 +43,9 @@ elseif target == "native,-avx2"
 end
 
 # Initial definitions bypass no runtime policy: a later change is still denied.
-@test_logs (:warn, r"Runtime invalidation was disabled") HCF.apply_features!(enabled ∪ Set([:x86_64_test_feature]))
+@test_logs (:warn, r"Runtime invalidation was disabled") HCF.update_features!(enabled ∪ Set([:x86_64_test_feature]))
 @test !Bool(has_feature(Val(:x86_64_test_feature)))
-@test "x86_64_test_feature" ∉ HCF.FEATURE_SET
-@test Set(Symbol.(collect(HCF.FEATURE_SET))) == enabled
+@test HCF.FEATURE_SET == enabled
 
 println("target=", target)
 println("features=", Dict(feature => Bool(has_feature(Val(feature))) for feature in features))

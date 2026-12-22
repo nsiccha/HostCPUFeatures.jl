@@ -114,6 +114,23 @@ end
       end
     end
 
+    @time @testset "runtime cpu_target change" begin
+      # Preferences are read from every environment in the load path.
+      mktempdir() do dir
+        write(joinpath(dir, "Project.toml"), """
+        [deps]
+        HostCPUFeatures = "3e5b6fbb-0976-4d2c-9146-d79de83f2fb0"
+
+        [preferences.HostCPUFeatures]
+        allow_runtime_invalidation = true
+        """)
+        script = joinpath(@__DIR__, "target_runtime.jl")
+        cmd = `$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -C native $script`
+        log = test_child(addenv(cmd, "JULIA_LOAD_PATH" => join(("@", dir, "@stdlib"), Sys.iswindows() ? ';' : ':')))
+        @test occursin("runtime target OK", log)
+      end
+    end
+
     @time @testset "non-native cpu_target image build" begin
       # "skylake-avx512;generic" puts an AVX-512 spec first: reporting host or
       # first-spec features would emit AVX-512 IR that the `generic` clone

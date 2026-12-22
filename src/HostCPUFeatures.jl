@@ -45,10 +45,16 @@ end
 include("cpu_info.jl")
 if (Sys.ARCH === :x86_64) || (Sys.ARCH === :i686)
     include("cpu_info_x86.jl")
-elseif Sys.ARCH === :aarch64
-    include("cpu_info_aarch64.jl")
 else
-    include("cpu_info_generic.jl")
+    # Without a table of named CPUs, only "native" has known features and a
+    # named target cannot be applied at runtime.
+    target_features(target) = occursin("native", target) ? host_features() : Set{Symbol}()
+    make_generic(target) = false
+    if Sys.ARCH === :aarch64
+        include("cpu_info_aarch64.jl")
+    else
+        include("cpu_info_generic.jl")
+    end
 end
 include("pick_vector_width.jl")
 
@@ -67,21 +73,9 @@ end
 const BASELINE_CPU_NAME = get_cpu_name()
 const allow_eval = @load_preference("allow_runtime_invalidation", false)
 
-function make_generic(target)
-  target == "native" && return false
-  if Sys.ARCH === :x86_64 || Sys.ARCH === :i686
-    make_generic_x86(target)
-    return true
-  else
-    return false
-  end
-end
-
 # Resolve the initial feature set before defining methods. Defining host
 # features first and then restricting them overwrites methods during precompile.
-if Sys.ARCH === :x86_64 || Sys.ARCH === :i686
-  set_features!(target_features(_cpu_target))
-end
+set_features!(target_features(_cpu_target))
 
 function __init__()
   ccall(:jl_generating_output, Cint, ()) == 1 && return
