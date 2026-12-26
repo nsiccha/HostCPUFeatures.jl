@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "prepared_at": "2026-12-12T21:39:34Z",
+  "prepared_at": "2026-12-26T19:19:45Z",
   "line": {
     "repo": "nsiccha/HostCPUFeatures.jl",
     "ref": "dogfood",
-    "sha": "c5ded4c2bb10e0fa4e4c067f973e018b098fb5d3"
+    "sha": "0c940c07eaccfeec0f6595e50af2c778f844d5cd"
   },
   "upstream": {
     "repo": "JuliaSIMD/HostCPUFeatures.jl",
@@ -45,6 +45,44 @@
           "result": "passed",
           "detail": "118 checks passed, including explicit target images and runtime retargeting. Tested with a patched Julia 1.10.12 build.",
           "julia": "1.10.12"
+        },
+        {
+          "base": "0c940c07eaccfeec0f6595e50af2c778f844d5cd",
+          "tests": [
+            "test/runtests.jl"
+          ],
+          "result": "passed",
+          "detail": "All 108 checks passed, including target selection during precompilation and at runtime."
+        }
+      ]
+    },
+    {
+      "id": "x86-targets",
+      "title": "Match the Julia target resolver for x86 processors",
+      "summary": "A CPU name can select a different feature set than Julia uses. The corrected table and shared resolution path keep feature definitions in sync with the selected target.",
+      "role": "fix",
+      "upstream_refs": [],
+      "draft": null,
+      "fix": {
+        "originals": [
+          "a40c130b11b1688c499938a6cadaf8019a9d96d8",
+          "745596c29dbd269067e1738fd5b5d2f648ea27b3"
+        ],
+        "commits": [],
+        "why_together": "The first commit centralizes target changes. The second corrects the processor table and exercises it through that path."
+      },
+      "depends_on": [
+        "explicit-target"
+      ],
+      "requires": [],
+      "validation": [
+        {
+          "base": "0c940c07eaccfeec0f6595e50af2c778f844d5cd",
+          "tests": [
+            "test/runtests.jl"
+          ],
+          "result": "passed",
+          "detail": "All 108 checks passed, including target selection during precompilation and at runtime."
         }
       ]
     }
